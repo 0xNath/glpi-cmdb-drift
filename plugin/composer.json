@@ -1,0 +1,14 @@
+{
+    "name": "0xnath/glpi-cmdb-drift",
+    "description": "GLPI CMDB vs Dynatrace and glpi-agent-rs drift detection, Shadow IT discovery, and Business Service Impact Map for GLPI 11 & 12",
+    "type": "glpi-plugin",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "GlpiPlugin\\Cmdbdrift\\": "src/"
+        }
+    }
+}

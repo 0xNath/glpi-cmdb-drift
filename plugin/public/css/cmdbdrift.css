@@ -1,0 +1,62 @@
+/* Native GLPI 11/12 Tabler styling for glpi-cmdb-drift (strict CSP, zero inline styles). */
+
+.cmdbdrift-kpi-card {
+    border-left: 3px solid var(--tblr-primary, #206bc4);
+}
+
+.cmdbdrift-reason-input {
+    max-width: 11rem;
+}
+
+.cmdbdrift-graph-canvas {
+    background-color: var(--tblr-bg-surface-secondary, #f6f8fb);
+    min-height: 220px;
+    overflow-x: auto;
+}
+
+.cmdbdrift-svg {
+    display: block;
+    width: 100%;
+    min-width: 640px;
+    height: 220px;
+}
+
+.cmdbdrift-node-rect {
+    fill: var(--tblr-bg-surface, #ffffff);
+    stroke: var(--tblr-border-color, #dadcde);
+    stroke-width: 1.5;
+    rx: 6;
+    ry: 6;
+}
+
+.cmdbdrift-node-rect--businessservice,
+.cmdbdrift-node-rect--appliance {
+    stroke: var(--tblr-azure, #4299e1);
+    stroke-width: 2;
+}
+
+.cmdbdrift-node-rect--host {
+    stroke: var(--tblr-orange, #f76707);
+}
+
+.cmdbdrift-node-title {
+    fill: var(--tblr-body-color, #1e293b);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cmdbdrift-node-sub {
+    fill: var(--tblr-secondary, #667382);
+    font-size: 10px;
+}
+
+.cmdbdrift-edge-line {
+    stroke: var(--tblr-secondary, #667382);
+    stroke-width: 1.5;
+    fill: none;
+}
+
+.cmdbdrift-edge-label {
+    fill: var(--tblr-secondary, #667382);
+    font-size: 10px;
+}

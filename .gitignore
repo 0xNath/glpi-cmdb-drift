@@ -1,0 +1,10 @@
+# Dependencies and build artifacts
+/plugin/vendor/
+/vendor/
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+.phpunit.result.cache

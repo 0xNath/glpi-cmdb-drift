@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  php-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.2", "8.3", "8.4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json, mbstring
+
+      - name: PHP syntax lint
+        run: find plugin -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run PHP unit tests
+        run: |
+          set -e
+          for test_file in plugin/tests/*_test.php; do
+            echo "=== Running $test_file ==="
+            php "$test_file"
+          done
+
+  js-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Check JS syntax
+        run: node --check plugin/public/js/cmdbdrift.js
+
+      - name: Verify strict CSP (no inline script/style tags in PHP templates)
+        run: |
+          if grep -rnE '<script|<style|onclick=|onchange=' plugin/front plugin/src; then
+            echo "Inline script/style or event handler detected!"
+            exit 1
+          fi
+          echo "Strict CSP check passed."
