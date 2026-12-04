@@ -60,6 +60,24 @@ final class Config
 
         /** @var array<string, mixed> $stored */
         $stored = \Config::getConfigurationValues(self::CONTEXT);
+        if (class_exists(\GLPIKey::class)) {
+            $glpiKey = new \GLPIKey();
+            if (method_exists($glpiKey, 'decrypt')) {
+                foreach (self::SECURED_KEYS as $securedKey) {
+                    if (!isset($stored[$securedKey]) || !is_string($stored[$securedKey]) || $stored[$securedKey] === '') {
+                        continue;
+                    }
+                    try {
+                        $decrypted = @$glpiKey->decrypt($stored[$securedKey]);
+                        if (is_string($decrypted) && $decrypted !== '') {
+                            $stored[$securedKey] = $decrypted;
+                        }
+                    } catch (\Throwable) {
+                        // Preserve stored value if not encrypted with GLPIKey (e.g. legacy/test value).
+                    }
+                }
+            }
+        }
         $merged = $defaults;
         foreach ($defaults as $key => $defaultValue) {
             if (array_key_exists($key, $stored) && $stored[$key] !== null) {

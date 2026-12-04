@@ -48,6 +48,39 @@ namespace Glpi\Http {
 }
 
 namespace {
+    if (!class_exists('Config', false)) {
+        final class Config
+        {
+            /** @var array<string, array<string, mixed>> */
+            public static array $store = [];
+
+            /** @return array<string, mixed> */
+            public static function getConfigurationValues(string $context): array
+            {
+                return self::$store[$context] ?? [];
+            }
+
+            /** @param array<string, mixed> $values */
+            public static function setConfigurationValues(string $context, array $values): void
+            {
+                self::$store[$context] = array_merge(self::$store[$context] ?? [], $values);
+            }
+        }
+    }
+
+    if (!class_exists('GLPIKey', false)) {
+        final class GLPIKey
+        {
+            public function decrypt(?string $value): ?string
+            {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                return str_starts_with($value, 'ENC:') ? substr($value, 4) : '';
+            }
+        }
+    }
+
     require_once __DIR__ . '/bootstrap.php';
 
     if (!class_exists('Plugin')) {
@@ -143,6 +176,17 @@ namespace {
             "{$cls} must not redeclare \$rightname"
         );
     }
+
+    // 5. Verify Config::getAll() decrypts SECURED_CONFIGS via GLPIKey and falls back on plaintext.
+    \Config::setConfigurationValues(\GlpiPlugin\Cmdbdrift\Config::CONTEXT, [
+        'dynatrace_api_token'  => 'ENC:dt0c01.cmdb-secret',
+        'agent_ws_hmac_secret' => 'plaintext-hmac-secret',
+        'dynatrace_base_url'   => 'https://tenant.live.dynatrace.com',
+    ]);
+    $loadedCfg = \GlpiPlugin\Cmdbdrift\Config::getAll();
+    assertSame('dt0c01.cmdb-secret', $loadedCfg['dynatrace_api_token'], 'dynatrace_api_token must be decrypted via GLPIKey');
+    assertSame('plaintext-hmac-secret', $loadedCfg['agent_ws_hmac_secret'], 'Plaintext fallback must work for agent_ws_hmac_secret');
+    assertSame('https://tenant.live.dynatrace.com', $loadedCfg['dynatrace_base_url'], 'Non-secured config must remain untouched');
 
     finishSuite('glpi12_bootstrap_test');
 }
