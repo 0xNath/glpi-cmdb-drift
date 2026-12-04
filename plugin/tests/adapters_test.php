@@ -6,6 +6,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 use GlpiPlugin\Cmdbdrift\AgentRsAdapter;
 use GlpiPlugin\Cmdbdrift\DynatraceAdapter;
+use GlpiPlugin\Cmdbdrift\IngestHandler;
 use GlpiPlugin\Cmdbdrift\NormalizedAsset;
 
 // --- DynatraceAdapter SSRF validation tests ---
@@ -191,5 +192,60 @@ assertSame('db-prod-01', $ingested[0]->hostname, 'Hostname must match');
 assertSame(65536, $ingested[0]->ramMb, 'RAM MB must match');
 assertSame([5432, 9100], $ingested[0]->openPorts, 'Open ports must be normalized and sorted');
 assertSame(2, count($agentAdapter->fetchDependencies()), 'Running services must produce host->service edges');
+
+// --- Live glpi-agent-rs v0.2.0 delta webhook (IngestHandler) tests ---
+
+$handler = new IngestHandler(300);
+
+$getRes = $handler->handle('GET', '{}', [], $secret, [], $now);
+assertSame(405, $getRes['status'], 'GET on ingest webhook must return 405');
+
+$noSecretRes = $handler->handle('POST', '{}', [], '', [], $now);
+assertSame(503, $noSecretRes['status'], 'Missing HMAC secret must return 503');
+
+$deltaBody = (string) json_encode([
+    'event'     => 'inventory.delta',
+    'timestamp' => $now - 5,
+    'agent'     => [
+        'agent_id'         => 'agent-rs-delta-01',
+        'hostname'         => 'prd-pay-api-02',
+        'os'               => ['name' => 'Debian', 'version' => '12.9'],
+        'hardware'         => ['cpu_cores' => 8, 'ram_mb' => 16384],
+        'ips'              => ['10.30.1.22'],
+        'running_services' => ['nginx'],
+        'open_ports'       => [443],
+        'tags'             => ['env:production', 'mz:payments'],
+    ],
+]);
+$deltaSig = 'sha256=' . hash_hmac('sha256', $now . '.' . $deltaBody, $secret);
+
+$badSigRes = $handler->handle('POST', $deltaBody, [
+    'HTTP_X_AGENT_SIGNATURE' => 'sha256=' . str_repeat('a', 64),
+    'HTTP_X_AGENT_TIMESTAMP' => (string) $now,
+], $secret, [], $now);
+assertSame(401, $badSigRes['status'], 'Invalid HMAC signature must return 401');
+
+$expiredRes = $handler->handle('POST', $deltaBody, [
+    'HTTP_X_AGENT_SIGNATURE' => $deltaSig,
+    'HTTP_X_AGENT_TIMESTAMP' => (string) ($now - 600),
+], $secret, [], $now);
+assertSame(401, $expiredRes['status'], 'Expired replay timestamp must return 401');
+
+$okDelta = $handler->handle('POST', $deltaBody, [
+    'HTTP_X_AGENT_SIGNATURE' => $deltaSig,
+    'HTTP_X_AGENT_TIMESTAMP' => (string) $now,
+], $secret, [], $now);
+assertSame(200, $okDelta['status'], 'Valid signed inventory.delta must return 200');
+assertSame('inventory.delta', $okDelta['body']['event'], 'Response must echo inventory.delta event');
+assertSame(1, $okDelta['body']['ingested_count'], 'Must ingest 1 delta asset');
+assertSame(1, $okDelta['body']['findings_by_type']['shadow_it'], 'Unmatched delta asset must be flagged as shadow_it');
+
+$badEventBody = (string) json_encode(['event' => 'unknown.event', 'agent' => ['hostname' => 'x']]);
+$badEventSig = 'sha256=' . hash_hmac('sha256', $now . '.' . $badEventBody, $secret);
+$badEventRes = $handler->handle('POST', $badEventBody, [
+    'X-Agent-Signature' => $badEventSig,
+    'X-Agent-Timestamp' => (string) $now,
+], $secret, [], $now);
+assertSame(400, $badEventRes['status'], 'Unsupported event type must return 400');
 
 finishSuite('adapters_test');

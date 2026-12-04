@@ -11,22 +11,27 @@
 
 ## Key Capabilities
 
-1. **Multi-Source Discovery & Normalization**
+1. **Multi-Source Discovery & Live Webhook Ingestion**
    - **Dynatrace Entities API v2** (`HOST`, `SERVICE`, `PROCESS_GROUP`, `APPLICATION`) with strict HTTPS-only SSRF validation, no redirect following, and hard pagination caps.
-   - **`glpi-agent-rs` Telemetry Snapshots** verified with constant-time HMAC-SHA256 signatures and replay-window validation.
+   - **Live `glpi-agent-rs` `v0.2.0` Delta Webhook (`front/ingest.php`)** accepting HMAC-SHA256 signed `inventory.delta` and `cmdb_snapshot` payloads (`X-Agent-Signature`, `X-Agent-Timestamp` replay window) with GLPI 12 `Firewall::STRATEGY_NO_CHECK` safely registered in `setup.php`.
    - Canonical `NormalizedAsset` model for deterministic matching (UUID -> Serial -> FQDN -> Hostname -> unique IP).
-2. **Drift & Shadow IT Detection Engine**
+2. **CMDB Health & Drift Compliance Scorer (`HealthScorer`)**
+   - Computes a deterministic `0–100` CMDB Accuracy Score (`A`–`F` grade) globally and per GLPI entity, weighted by production criticality with penalties for Shadow IT, Ghost CI staleness decay, and unresolved critical drift age, plus trend delta (`improving` / `stable` / `degrading`).
+3. **Drift Detection & Shadow IT Owner Attribution (`DriftEngine`, `OwnerAttributor`)**
    - Classifies assets into `shadow_it`, `ghost_ci`, `attribute_drift` (with configurable ignore list), and `in_sync`.
    - Deterministic SHA-256 deduplication fingerprints and severity scoring (`low`/`medium`/`high`/`critical`).
-   - Human-in-the-loop (HITL) reconciliation proposals (`create_ci`, `update_attributes`, `retire_ci`, `ignore_with_reason`) — **zero blind auto-delete**.
-3. **Business Service Impact Map**
+   - Automatically attributes likely owning GLPI Group / Technical Lead for Shadow IT via IPv4 CIDR subnet rules, hostname regexes, Dynatrace management zones / host tags, and listening service signatures — with confidence score (`high`/`medium`/`low`) and human-readable rationale.
+4. **Batch HITL Reconciliation Planner & OWASP-Safe CSV Export (`ReconciliationPlanner`, `CsvExporter`)**
+   - Groups selected findings into a reviewable dry-run reconciliation batch with exact field-by-field before/after diffs, **zero auto-delete invariant**, tamper-evident human approval token, and per-batch rollback snapshot.
+   - Exports findings and batch plans as OWASP CSV formula-injection safe CSV (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n` neutralized).
+5. **Business Service Impact Map**
    - Cycle-safe BFS/DFS blast-radius traversal across `Host -> ProcessGroup -> Service -> BusinessService / Appliance`.
    - Computes impacted Business Services, highest SLA tier (`tier0`–`tier3`), criticality score (`0–100`), and upstream/downstream paths for GLPI `Ticket` and `Change` records.
-4. **Native GLPI 11/12 Tabler UI & Strict CSP**
-   - Native Tabler/Bootstrap cards, badges, tables, and icons (`--tblr-*`, `ti ti-*`).
+6. **Native GLPI 11/12 Tabler UI & Strict CSP**
+   - Native Tabler/Bootstrap cards, CMDB Accuracy Score gauge, Suggested Owner badges, Batch Dry-Run Diff Preview drawer, and CSV audit export (`--tblr-*`, `ti ti-*`).
    - Strict CSP (`script-src 'self'`, `style-src 'self'`, zero inline `<script>` or `<style>`).
-   - GLPI 12 runtime-safe: guards `Hooks::CSRF_COMPLIANT`, uses `Hooks::SECURED_CONFIGS`, and avoids redeclaring `$rightname`.
-5. **Fail-Open Ecosystem Integrations**
+   - GLPI 12 runtime-safe: guards `Hooks::CSRF_COMPLIANT`, uses `Hooks::SECURED_CONFIGS`, registers `Firewall::addPluginStrategyForLegacyScripts`, and avoids redeclaring `$rightname`.
+7. **Fail-Open Ecosystem Integrations**
    - `glpi-changeguard` (risk scoring), `glpi-warroom` (affected business services), `glpi-realtime` (live drift/impact push), `glpi-hive` (optional AI summary), and `glpi-siem-bridge` (structured audit events).
 
 ## Screenshots

@@ -23,6 +23,30 @@ namespace Glpi\Plugin {
     }
 }
 
+namespace Glpi\Http {
+    if (!class_exists(Firewall::class)) {
+        final class Firewall
+        {
+            public const STRATEGY_NO_CHECK = 'no_check';
+
+            /** @var list<array{plugin: string, pattern: string, strategy: string}> */
+            public static array $strategies = [];
+
+            public static function addPluginStrategyForLegacyScripts(
+                string $pluginKey,
+                string $pattern,
+                string $strategy,
+            ): void {
+                self::$strategies[] = [
+                    'plugin'   => $pluginKey,
+                    'pattern'  => $pattern,
+                    'strategy' => $strategy,
+                ];
+            }
+        }
+    }
+}
+
 namespace {
     require_once __DIR__ . '/bootstrap.php';
 
@@ -88,9 +112,24 @@ namespace {
         'ImpactTab must attach to Ticket and Change'
     );
 
+    assertSame(
+        1,
+        count(\Glpi\Http\Firewall::$strategies),
+        'GLPI 12 Firewall strategy must be registered for front/ingest.php'
+    );
+    assertSame(
+        [
+            'plugin'   => 'cmdbdrift',
+            'pattern'  => '#^/front/ingest\.php$#',
+            'strategy' => \Glpi\Http\Firewall::STRATEGY_NO_CHECK,
+        ],
+        \Glpi\Http\Firewall::$strategies[0] ?? null,
+        'Firewall strategy must target cmdbdrift front/ingest.php with STRATEGY_NO_CHECK'
+    );
+
     // 3. Verify plugin_version_cmdbdrift() metadata.
     $meta = plugin_version_cmdbdrift();
-    assertSame('0.1.0', $meta['version'], 'Plugin version must be 0.1.0');
+    assertSame('0.2.0', $meta['version'], 'Plugin version must be 0.2.0');
     assertSame('11.0.0', $meta['requirements']['glpi']['min'], 'Min GLPI must be 11.0.0');
     assertSame('12.0.99', $meta['requirements']['glpi']['max'], 'Max GLPI must be 12.0.99');
     assertSame('8.2.0', $meta['requirements']['php']['min'], 'Min PHP must be 8.2.0');

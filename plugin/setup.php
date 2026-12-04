@@ -28,7 +28,7 @@ use GlpiPlugin\Cmdbdrift\Config;
 use GlpiPlugin\Cmdbdrift\ImpactTab;
 use GlpiPlugin\Cmdbdrift\Menu;
 
-define('PLUGIN_CMDBDRIFT_VERSION', '0.1.0');
+define('PLUGIN_CMDBDRIFT_VERSION', '0.2.0');
 define('PLUGIN_CMDBDRIFT_MIN_GLPI', '11.0.0');
 define('PLUGIN_CMDBDRIFT_MAX_GLPI', '12.0.99');
 define('PLUGIN_CMDBDRIFT_MIN_PHP', '8.2.0');
@@ -98,6 +98,19 @@ function plugin_init_cmdbdrift(): void
             \Plugin::registerClass(ImpactTab::class, [
                 'addtabon' => ['Ticket', 'Change'],
             ]);
+        }
+
+        // GLPI 12 Firewall: allow HMAC-SHA256 authenticated glpi-agent-rs delta webhooks on front/ingest.php.
+        if (
+            class_exists(\Glpi\Http\Firewall::class)
+            && method_exists(\Glpi\Http\Firewall::class, 'addPluginStrategyForLegacyScripts')
+            && defined(\Glpi\Http\Firewall::class . '::STRATEGY_NO_CHECK')
+        ) {
+            \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts(
+                'cmdbdrift',
+                '#^/front/ingest\.php$#',
+                \Glpi\Http\Firewall::STRATEGY_NO_CHECK
+            );
         }
     } catch (\Throwable $e) {
         // Fail-open: log quietly if possible without crashing GLPI.

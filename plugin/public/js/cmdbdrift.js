@@ -46,6 +46,151 @@
         return String(val);
     }
 
+    function initHealthGauges() {
+        document.querySelectorAll('[data-cmdbdrift-gauge-score]').forEach((host) => {
+            const rawScore = parseFloat(host.getAttribute('data-cmdbdrift-gauge-score') || '0');
+            const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, rawScore)) : 0;
+            const radius = 34;
+            const circumference = 2 * Math.PI * radius;
+            const dashOffset = circumference * (1 - score / 100);
+
+            while (host.firstChild) {
+                host.removeChild(host.firstChild);
+            }
+
+            const svg = document.createElementNS(SVG_NS, 'svg');
+            svg.setAttribute('class', 'cmdbdrift-gauge-svg');
+            svg.setAttribute('viewBox', '0 0 84 84');
+            svg.setAttribute('role', 'img');
+            svg.setAttribute('aria-label', 'CMDB Accuracy Score ' + Math.round(score) + ' out of 100');
+
+            const track = document.createElementNS(SVG_NS, 'circle');
+            track.setAttribute('class', 'cmdbdrift-gauge-track');
+            track.setAttribute('cx', '42');
+            track.setAttribute('cy', '42');
+            track.setAttribute('r', String(radius));
+            svg.appendChild(track);
+
+            const tone = score >= 80 ? 'good' : (score >= 55 ? 'warn' : 'danger');
+            const arc = document.createElementNS(SVG_NS, 'circle');
+            arc.setAttribute('class', 'cmdbdrift-gauge-arc cmdbdrift-gauge-arc--' + tone);
+            arc.setAttribute('cx', '42');
+            arc.setAttribute('cy', '42');
+            arc.setAttribute('r', String(radius));
+            arc.setAttribute('stroke-dasharray', circumference.toFixed(2));
+            arc.setAttribute('stroke-dashoffset', dashOffset.toFixed(2));
+            svg.appendChild(arc);
+
+            const text = document.createElementNS(SVG_NS, 'text');
+            text.setAttribute('class', 'cmdbdrift-gauge-label');
+            text.setAttribute('x', '42');
+            text.setAttribute('y', '47');
+            text.setAttribute('text-anchor', 'middle');
+            text.textContent = String(Math.round(score));
+            svg.appendChild(text);
+
+            host.appendChild(svg);
+        });
+    }
+
+    function initBatchDrawer() {
+        const checkboxes = Array.from(document.querySelectorAll('[data-cmdbdrift-select="1"]'));
+        const selectAll = document.getElementById('cmdbdrift-select-all');
+        const previewBtn = document.getElementById('cmdbdrift-batch-preview-btn');
+        const countEl = document.getElementById('cmdbdrift-batch-count');
+        const drawer = document.getElementById('cmdbdrift-batch-drawer');
+        const closeBtn = document.getElementById('cmdbdrift-batch-close');
+        const previewBody = document.getElementById('cmdbdrift-batch-preview-body');
+        const hiddenContainer = document.getElementById('cmdbdrift-batch-hidden-inputs');
+
+        if (!previewBtn || !countEl || !drawer) {
+            return;
+        }
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                drawer.classList.add('d-none');
+            });
+        }
+
+        const getSelected = () => checkboxes.filter((cb) => cb.checked);
+
+        const updateCount = () => {
+            const selected = getSelected();
+            countEl.textContent = String(selected.length);
+            previewBtn.disabled = selected.length === 0;
+        };
+
+        checkboxes.forEach((cb) => cb.addEventListener('change', updateCount));
+
+        if (selectAll) {
+            selectAll.addEventListener('change', () => {
+                checkboxes.forEach((cb) => {
+                    cb.checked = selectAll.checked;
+                });
+                updateCount();
+            });
+        }
+
+        previewBtn.addEventListener('click', () => {
+            const selected = getSelected();
+            if (!selected.length || !previewBody || !hiddenContainer) {
+                return;
+            }
+
+            while (previewBody.firstChild) {
+                previewBody.removeChild(previewBody.firstChild);
+            }
+            while (hiddenContainer.firstChild) {
+                hiddenContainer.removeChild(hiddenContainer.firstChild);
+            }
+
+            selected.forEach((cb) => {
+                const fp = cb.getAttribute('data-fingerprint') || '';
+                const hostname = cb.getAttribute('data-hostname') || '';
+                const action = cb.getAttribute('data-default-action') || '';
+                const rawDiffs = cb.getAttribute('data-diffs') || '{}';
+
+                let diffs = {};
+                try {
+                    diffs = JSON.parse(rawDiffs);
+                } catch (_err) {
+                    diffs = {};
+                }
+
+                const tr = document.createElement('tr');
+
+                const tdHost = document.createElement('td');
+                tdHost.className = 'fw-semibold';
+                tdHost.textContent = hostname;
+
+                const tdAction = document.createElement('td');
+                const badge = document.createElement('span');
+                badge.className = 'badge bg-blue-lt text-blue';
+                badge.textContent = action;
+                tdAction.appendChild(badge);
+
+                const tdFields = document.createElement('td');
+                const keys = Object.keys(diffs);
+                tdFields.textContent = keys.length ? keys.join(', ') : 'status update';
+
+                tr.appendChild(tdHost);
+                tr.appendChild(tdAction);
+                tr.appendChild(tdFields);
+                previewBody.appendChild(tr);
+
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'batch_fingerprints[]';
+                input.value = fp;
+                hiddenContainer.appendChild(input);
+            });
+
+            drawer.classList.remove('d-none');
+            drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
+
     function initDiffViewer() {
         const panel = document.getElementById('cmdbdrift-diff-panel');
         const titleEl = document.getElementById('cmdbdrift-diff-title');
@@ -258,6 +403,8 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         initFilters();
+        initHealthGauges();
+        initBatchDrawer();
         initDiffViewer();
         initImpactGraphs();
     });

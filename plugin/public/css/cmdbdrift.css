@@ -4,6 +4,66 @@
     border-left: 3px solid var(--tblr-primary, #206bc4);
 }
 
+.cmdbdrift-health-card {
+    border-left: 4px solid var(--tblr-azure, #4299e1);
+}
+
+.cmdbdrift-gauge-host {
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+}
+
+.cmdbdrift-gauge-svg {
+    width: 84px;
+    height: 84px;
+    display: block;
+}
+
+.cmdbdrift-gauge-track {
+    fill: none;
+    stroke: var(--tblr-border-color, #dadcde);
+    stroke-width: 8;
+}
+
+.cmdbdrift-gauge-arc {
+    fill: none;
+    stroke: var(--tblr-primary, #206bc4);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: 42px 42px;
+}
+
+.cmdbdrift-gauge-arc--good {
+    stroke: var(--tblr-green, #2fb344);
+}
+
+.cmdbdrift-gauge-arc--warn {
+    stroke: var(--tblr-yellow, #f59f00);
+}
+
+.cmdbdrift-gauge-arc--danger {
+    stroke: var(--tblr-red, #d63939);
+}
+
+.cmdbdrift-gauge-label {
+    fill: var(--tblr-body-color, #1e293b);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.cmdbdrift-rationale {
+    max-width: 18rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cmdbdrift-batch-drawer {
+    border-left: 4px solid var(--tblr-green, #2fb344);
+}
+
 .cmdbdrift-reason-input {
     max-width: 11rem;
 }

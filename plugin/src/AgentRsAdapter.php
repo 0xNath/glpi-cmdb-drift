@@ -94,10 +94,9 @@ final class AgentRsAdapter implements SourceAdapter
             throw new \RuntimeException('glpi-agent-rs payload is not valid JSON.');
         }
 
-        // Accept either { "agents": [...] } batch or single agent snapshot object.
-        $items = isset($decoded['agents']) && is_array($decoded['agents'])
-            ? $decoded['agents']
-            : [$decoded];
+        // Accept glpi-agent-rs v0.2.0 envelopes (inventory.delta / cmdb_snapshot),
+        // { "agents": [...] } / { "snapshots": [...] } batches, or a single agent snapshot object.
+        $items = $this->extractSnapshotItems($decoded);
 
         $ingested = [];
         foreach ($items as $item) {
@@ -222,5 +221,39 @@ final class AgentRsAdapter implements SourceAdapter
                 'target_type' => 'Service',
             ];
         }
+    }
+
+    /**
+     * Extract individual agent snapshot payloads from v0.1/v0.2 glpi-agent-rs envelopes.
+     *
+     * @param array<string, mixed> $decoded
+     * @return list<array<string, mixed>>
+     */
+    private function extractSnapshotItems(array $decoded): array
+    {
+        if (isset($decoded['agents']) && is_array($decoded['agents'])) {
+            return array_values(array_filter($decoded['agents'], 'is_array'));
+        }
+
+        if (isset($decoded['snapshots']) && is_array($decoded['snapshots'])) {
+            return array_values(array_filter($decoded['snapshots'], 'is_array'));
+        }
+
+        if (isset($decoded['agent']) && is_array($decoded['agent'])) {
+            $agent = $decoded['agent'];
+            if (isset($decoded['changes']) && is_array($decoded['changes'])) {
+                foreach ($decoded['changes'] as $field => $value) {
+                    if (!array_key_exists($field, $agent)) {
+                        $agent[$field] = $value;
+                    }
+                }
+            }
+            if (!isset($agent['timestamp']) && isset($decoded['timestamp'])) {
+                $agent['timestamp'] = $decoded['timestamp'];
+            }
+            return [$agent];
+        }
+
+        return [$decoded];
     }
 }
