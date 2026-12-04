@@ -29,6 +29,16 @@
 5. **Fail-Open Ecosystem Integrations**
    - `glpi-changeguard` (risk scoring), `glpi-warroom` (affected business services), `glpi-realtime` (live drift/impact push), `glpi-hive` (optional AI summary), and `glpi-siem-bridge` (structured audit events).
 
+## Screenshots
+
+Captured directly from a live GLPI 12.0.2 instance:
+
+### CMDB Drift, Shadow IT & Business Service Impact Map
+![CMDB Drift Dashboard](docs/img/drift-dashboard.png)
+
+### Plugin Configuration
+![CMDB Drift Configuration](docs/img/config.png)
+
 ## Installation
 
 1. Copy `plugin/` into your GLPI plugins directory as `plugins/cmdbdrift/`.
